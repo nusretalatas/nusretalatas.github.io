@@ -17,5 +17,4 @@ Bu proje GitHub Pages üzerinde yayınlanabilir.
 - `security.txt` dosyası eklenmiştir
 - `CNAME` dosyası custom domain için hazırlanmıştır
 
-## Domain
-https://www.nusretalatas.me
+
