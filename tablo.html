@@ -1,0 +1,104 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Ortak Tablo</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#3b4252;color:#1d2230;font:15px system-ui,sans-serif}
+canvas{position:fixed;inset:0;touch-action:none;image-rendering:pixelated}
+.bar{position:fixed;left:0;right:0;background:#fff;padding:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center}
+#top{top:0;padding-top:max(8px,env(safe-area-inset-top))}#bot{bottom:0;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+button{font:inherit;padding:9px 12px;border:1px solid #c5cad6;border-radius:8px;background:#fff;color:inherit}
+.c{width:30px;height:30px;padding:0}.sel{outline:3px solid #1d2230;outline-offset:1px}
+dialog{border:0;border-radius:12px}input{font:inherit;padding:9px}.adm{display:none}
+</style></head><body>
+<canvas id="cv"></canvas>
+<div class="bar" id="top"><b id="info">Bağlanıyor…</b><button id="reset">Piksellerimi sıfırla</button>
+<button class="adm" id="brush">Fırça 1</button><button class="adm" id="wipe">Kişiyi sil</button><button class="adm" id="ban">Engelle</button><button class="adm" id="freeze">Dondur/aç</button></div>
+<div class="bar" id="bot"><span id="pal"></span><button id="erase">Silgi</button><button id="undo">Geri al</button><button id="ok">Onayla</button></div>
+<dialog id="dlg"><form method="dialog"><p>İstersen adını yaz</p><input id="name" maxlength="20" placeholder="Boş bırakabilirsin"><p><button value="ok">Çizimi gönder</button> <button value="no">Vazgeç</button></p></form></dialog>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,onAuthStateChanged,signInAnonymously,signInWithEmailAndPassword}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getDatabase,ref,get,set,update,onValue,onChildAdded,onChildChanged,onChildRemoved}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyC0fCH_Uc8rzZAfwK6geXrb9RZwIouT6Kg",
+  authDomain: "pixels-a09fe.firebaseapp.com",
+  projectId: "pixels-a09fe",
+  storageBucket: "pixels-a09fe.firebasestorage.app",
+  messagingSenderId: "1060311384979",
+  appId: "1:1060311384979:web:9acc1b080efef7d119de66",
+  measurementId: "G-HX3W6GY72W"
+};
+
+const W=400,LIMIT=80; // LIMIT değişirse kurallardaki slot deseni de değişmeli
+const COL=["#000000","#7f7f7f","#c3c3c3","#880015","#ed1c24","#ff7f27","#fff200","#22b14c","#b5e61d","#00a2e8","#3f48cc","#a349a4","#ffaec9","#b97a57","#99d9ea","#ffffff"];
+const app=initializeApp(config),auth=getAuth(app),db=getDatabase(app),$=id=>document.getElementById(id);
+const px=new Map(),draft=new Map();let uid,admin=false,slots={},color=0,erase=false,brush=1,picked=null;
+const cv=$("cv"),g=cv.getContext("2d"),board=document.createElement("canvas");board.width=board.height=W;
+const b=board.getContext("2d");b.fillStyle="#fff";b.fillRect(0,0,W,W);
+let z=Math.min(innerWidth,innerHeight)/W,ox=(innerWidth-W*z)/2,oy=(innerHeight-W*z)/2,queued=false;
+const xy=k=>{const i=+k.slice(1);return[i%W,Math.floor(i/W)]};
+function paint(k){const[x,y]=xy(k),p=draft.get(k)??px.get(k);b.fillStyle=p?COL[p.c]:"#fff";b.fillRect(x,y,1,1);draw()}
+function draw(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;g.clearRect(0,0,cv.width,cv.height);g.imageSmoothingEnabled=false;g.drawImage(board,ox,oy,W*z,W*z)})}
+function resize(){cv.width=innerWidth;cv.height=innerHeight;draw()}onresize=resize;resize();
+const mine=()=>[...px].filter(([,p])=>p.u===uid).map(([k])=>k);
+const info=t=>$("info").textContent=t??(admin?"Yönetici":`Hakkın: ${Math.max(0,LIMIT-mine().length-[...draft.keys()].filter(k=>px.get(k)?.u!==uid).length)}/${LIMIT}`);
+
+COL.forEach((c,i)=>{const e=document.createElement("button");e.className="c"+(i?"":" sel");e.style.background=c;e.ariaLabel="Renk "+(i+1);
+e.onclick=()=>{color=i;erase=false;document.querySelector(".sel")?.classList.remove("sel");e.classList.add("sel")};$("pal").append(e," ")});
+
+async function tap(cx,cy){
+ const x=Math.floor((cx-ox)/z),y=Math.floor((cy-oy)/z);if(x<0||y<0||x>=W||y>=W)return;
+ const k="x"+(y*W+x),p=px.get(k);if(p)picked=p.u;
+ if(admin&&erase){const u={};for(let j=0;j<brush;j++)for(let i=0;i<brush;i++)if(x+i<W&&y+j<W&&px.has("x"+((y+j)*W+x+i)))u["x"+((y+j)*W+x+i)]=null;return update(ref(db,"p"),u)}
+ if(erase){if(draft.delete(k))paint(k);else if(p?.u===uid)await set(ref(db,"p/"+k),null);return info()}
+ if(!admin&&p?.u!==uid&&!draft.has(k)&&mine().length+[...draft.keys()].filter(q=>px.get(q)?.u!==uid).length>=LIMIT)return info("Hakkın bitti. Silgi ya da sıfırlama ile yer aç.");
+ draft.set(k,{c:color});paint(k);info();
+ if(p&&p.u!==uid){const n=(await get(ref(db,"names/"+p.u))).val();info("Üstüne çiziyorsun: "+(n||"isimsiz"))}}
+
+async function send(){
+ const u={},used=new Set(mine().map(k=>px.get(k).s));let n=0;
+ for(const[k,d]of draft){const p=px.get(k);let s="a";
+  if(!admin){if(p?.u===uid)s=p.s;else{while(used.has(String(n)))n++;s=String(n);used.add(s);u[`users/${uid}/s/${s}`]=k}}
+  u["p/"+k]={c:d.c,u:uid,s}}
+ const name=$("name").value.trim();if(name)u["names/"+uid]=name;
+ const all=Object.entries(u),step=admin?1000:all.length||1;
+ try{for(let i=0;i<all.length;i+=step)await update(ref(db),Object.fromEntries(all.slice(i,i+step)));
+  const ks=[...draft.keys()];draft.clear();ks.forEach(paint);info()}
+ catch{info("Gönderilemedi: hakkın aşıldı, tablo donmuş ya da engellisin.")}}
+$("ok").onclick=()=>{if(uid&&draft.size){$("dlg").returnValue="";$("dlg").showModal()}};
+$("dlg").onclose=()=>{if($("dlg").returnValue==="ok")send()};
+$("undo").onclick=()=>{const k=[...draft.keys()].pop();if(k){draft.delete(k);paint(k);info()}};
+$("erase").onclick=()=>{erase=true;info(admin?"Silgi açık":"Kendi pikseline dokunup sil")};
+const removeUser=id=>update(ref(db,"p"),Object.fromEntries([...px].filter(([,p])=>p.u===id).map(([k])=>[k,null])));
+let armed=0;$("reset").onclick=async()=>{if(Date.now()-armed>3000){armed=Date.now();return info("Emin misin? Tekrar dokun.")}
+ const ks=[...draft.keys()];draft.clear();ks.forEach(paint);await removeUser(uid);info()};
+$("brush").onclick=e=>{brush=brush===1?5:brush===5?15:1;e.target.textContent="Fırça "+brush};
+$("wipe").onclick=()=>picked&&removeUser(picked);
+$("ban").onclick=()=>picked&&set(ref(db,"banned/"+picked),true);
+$("freeze").onclick=async()=>set(ref(db,"frozen"),!(await get(ref(db,"frozen"))).val());
+
+const pts=new Map();let moved=false;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);if(!pts.size)moved=false;pts.set(e.pointerId,e)};
+cv.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o)return;
+ if(!moved&&pts.size===1&&Math.hypot(e.clientX-o.clientX,e.clientY-o.clientY)<8)return;moved=true;
+ const other=[...pts.values()].find(p=>p.pointerId!==e.pointerId);
+ if(other){const d0=Math.hypot(o.clientX-other.clientX,o.clientY-other.clientY),d1=Math.hypot(e.clientX-other.clientX,e.clientY-other.clientY);
+  zoom((e.clientX+other.clientX)/2,(e.clientY+other.clientY)/2,d1/(d0||1));ox+=(e.clientX-o.clientX)/2;oy+=(e.clientY-o.clientY)/2}
+ else{ox+=e.clientX-o.clientX;oy+=e.clientY-o.clientY}pts.set(e.pointerId,e);draw()};
+cv.onpointerup=e=>{if(!moved&&pts.size===1&&uid)tap(e.clientX,e.clientY);else moved=true;pts.delete(e.pointerId)};
+cv.onpointercancel=e=>pts.delete(e.pointerId);
+function zoom(x,y,f){const n=Math.min(60,Math.max(.5,z*f));ox=x-(x-ox)*n/z;oy=y-(y-oy)*n/z;z=n;draw()}
+cv.onwheel=e=>zoom(e.clientX,e.clientY,e.deltaY<0?1.2:1/1.2);
+
+let listening=false;
+onAuthStateChanged(auth,async user=>{
+ if(!user)return signInAnonymously(auth);
+ uid=user.uid;admin=(await get(ref(db,"admins/"+uid)).catch(()=>null))?.val()===true;
+ document.querySelectorAll(".adm").forEach(e=>e.style.display=admin?"inline-block":"none");
+ if(!listening){listening=true;const set1=s=>{px.set(s.key,s.val());paint(s.key);info()};
+  onChildAdded(ref(db,"p"),set1);onChildChanged(ref(db,"p"),set1);
+  onChildRemoved(ref(db,"p"),s=>{px.delete(s.key);paint(s.key);info()})}
+ info()});
+// Yönetici girişi: adresin sonuna #yonetici ekle
+if(location.hash==="#yonetici"){const m=prompt("E-posta"),s=prompt("Şifre");if(m&&s)signInWithEmailAndPassword(auth,m,s).catch(()=>alert("Giriş başarısız"))}
+</script></body></html>
