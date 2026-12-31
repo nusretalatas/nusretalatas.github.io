@@ -1,5 +1,19 @@
 <!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Ortak Tablo</title>
 <style>
+  :root{color-scheme:dark}
+body{background:#08080b;color:#f2f0e9;font-family:"Helvetica Neue",Inter,system-ui,Arial,sans-serif}
+.bar{background:rgba(8,8,11,.85);backdrop-filter:blur(16px)}
+#top{border-bottom:1px solid rgba(255,255,255,.09)}
+#bot{border-top:1px solid rgba(255,255,255,.09)}
+.menu{width:100%;display:flex;justify-content:space-between;align-items:center;padding:4px 8px}
+.menu a{color:#8a8a95;text-decoration:none;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase}
+.menu .logo{color:#f2f0e9;font-size:15px;font-weight:600}
+.logo b{color:#d8ff3e;font-size:20px}
+button{background:transparent;color:#f2f0e9;border:1px solid rgba(255,255,255,.16);border-radius:999px}
+#ok,dialog button[value=ok]{background:#d8ff3e;color:#08080b;border-color:#d8ff3e;font-weight:600}
+.sel{outline-color:#d8ff3e}
+dialog{background:#0c0c11;color:#f2f0e9;border:1px solid rgba(255,255,255,.16)}
+input{background:#08080b;color:#f2f0e9;border:1px solid rgba(255,255,255,.16);border-radius:8px}
 html,body{margin:0;height:100%;overflow:hidden;background:#3b4252;color:#1d2230;font:15px system-ui,sans-serif}
 canvas{position:fixed;inset:0;touch-action:none;image-rendering:pixelated}
 .bar{position:fixed;left:0;right:0;background:#fff;padding:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center}
@@ -9,7 +23,12 @@ button{font:inherit;padding:9px 12px;border:1px solid #c5cad6;border-radius:8px;
 dialog{border:0;border-radius:12px}input{font:inherit;padding:9px}.adm{display:none}
 </style></head><body>
 <canvas id="cv"></canvas>
-<div class="bar" id="top"><b id="info">Bağlanıyor…</b><button id="reset">Piksellerimi sıfırla</button>
+<div class="bar" id="top">
+  <nav class="menu">
+  <a class="logo" href="./">Nusret<b>.</b></a>
+  <a href="./">← Ana sayfa</a>
+  </nav>
+  <b id="info">Bağlanıyor…</b><button id="reset">Piksellerimi sıfırla</button>
 <button class="adm" id="brush">Fırça 1</button><button class="adm" id="wipe">Kişiyi sil</button><button class="adm" id="ban">Engelle</button><button class="adm" id="freeze">Dondur/aç</button></div>
 <div class="bar" id="bot"><span id="pal"></span><button id="erase">Silgi</button><button id="undo">Geri al</button><button id="ok">Onayla</button></div>
 <dialog id="dlg"><form method="dialog"><p>İstersen adını yaz</p><input id="name" maxlength="20" placeholder="Boş bırakabilirsin"><p><button value="ok">Çizimi gönder</button> <button value="no">Vazgeç</button></p></form></dialog>
