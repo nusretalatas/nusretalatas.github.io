@@ -30,7 +30,7 @@ const config = {
   measurementId: "G-HX3W6GY72W"
 };
 
-const W=400,LIMIT=80; // LIMIT değişirse kurallardaki slot deseni de değişmeli
+const W=200,LIMIT=80; // LIMIT değişirse kurallardaki slot deseni de değişmeli
 const COL=["#000000","#7f7f7f","#c3c3c3","#880015","#ed1c24","#ff7f27","#fff200","#22b14c","#b5e61d","#00a2e8","#3f48cc","#a349a4","#ffaec9","#b97a57","#99d9ea","#ffffff"];
 const app=initializeApp(config),auth=getAuth(app),db=getDatabase(app),$=id=>document.getElementById(id);
 const px=new Map(),draft=new Map();let uid,admin=false,slots={},color=0,erase=false,brush=1,picked=null;
